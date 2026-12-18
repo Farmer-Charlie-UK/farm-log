@@ -53,7 +53,7 @@ header h1{font-size:clamp(30px,6vw,46px);font-weight:800}
 </style>
 <header>
   <div class="wrap">
-    <div class="top"><h1 id="title">Farm field log</h1><div class="hbtns"><button class="today" id="csv">Export CSV</button><button class="today" id="ghset" aria-label="GitHub export settings" title="GitHub export settings">⚙</button></div></div>
+    <div class="top"><h1 id="title">Farm field log</h1><div class="hbtns"><button class="today" id="ghset" aria-label="Settings" title="Settings: farm name and GitHub">⚙</button></div></div>
     <div class="datebar">
       <span class="lbl">Date of visit</span>
       <button class="arrow" id="prev" aria-label="Previous day">‹</button>
@@ -64,15 +64,17 @@ header h1{font-size:clamp(30px,6vw,46px);font-weight:800}
     </div>
   </div>
 </header>
-<div class="note"><div class="wrap">Entries are saved on this device and browser. Export CSV saves a copy to your GitHub repository.</div></div>
+<div class="note"><div class="wrap">Entries are saved on this device and browser. When you finish a field, press Submit at the bottom of its page to save everything to GitHub.</div></div>
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 <div class="modal hidden" id="gh">
   <form class="mbox" id="ghf">
-    <h2>Export to GitHub</h2>
-    <p>Each export is saved as a new CSV file in your repository. The token stays in this browser only and is never put in the page's code.</p>
+    <h2>Settings</h2>
+    <label for="farmname">Farm name</label><input id="farmname" autocomplete="off" maxlength="80" placeholder="Farm field log">
+    <h3 class="sub">Saving to GitHub</h3>
+    <p>Optional. Without a token, Submit downloads the CSV and opens GitHub's upload page in this folder. With a token, Submit saves straight to GitHub. The token stays in this browser only.</p>
     <label for="ghtoken">GitHub token</label><input id="ghtoken" type="password" autocomplete="off" placeholder="github_pat_…">
-    <label for="ghrepo">Repository</label><input id="ghrepo" autocomplete="off" placeholder="tashbeeh25/farm-log">
+    <label for="ghrepo">Repository</label><input id="ghrepo" autocomplete="off" placeholder="farmer-charlie-uk/farm-log">
     <label for="ghfolder">Folder</label><input id="ghfolder" autocomplete="off" placeholder="files">
     <div class="err" id="gherr"></div>
     <div class="mrow"><button type="button" class="ghost" id="ghforget">Forget token</button><span style="flex:1"></span><button type="button" class="ghost" id="ghcancel">Cancel</button><button class="btn">Save</button></div>
@@ -98,10 +100,19 @@ main{padding:22px 0 48px}
 <main id="home" class="wrap">
   <div class="intro"><h2>Which field did you visit?</h2><p id="sum"></p></div>
   <div class="grid" id="grid"></div>
+  <div class="panel day">
+    <div class="ph"><h3><label for="day">Anything else you want to share today?</label></h3></div>
+    <textarea id="day" placeholder="Weather, livestock, machinery, deliveries, anything you noticed…"></textarea>
+    <div class="mic">
+      <button type="button" class="rec" id="rec"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg><span id="rectxt">Record</span></button>
+      <span class="saved" id="daysaved"></span>
+    </div>
+    <p class="hint" id="rechint">Tap Record and speak. Your words are typed into the box as you talk, and you can edit them afterwards.</p>
+  </div>
 </main>
 
 <style>
-#page2{padding:18px 0 56px}
+#page2{padding-top:18px;padding-bottom:56px}
 .back{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 16px;font-weight:600}
 .fhead{display:flex;align-items:center;gap:14px;margin:18px 0 6px}
 .fhead .sw{width:56px;height:56px;border-radius:12px;flex:none;background:repeating-linear-gradient(var(--a),var(--g) 0 8px,var(--g2) 8px 16px)}
@@ -131,15 +142,35 @@ textarea{width:100%;min-height:120px;border:1px solid var(--line);border-radius:
 .hist b{display:block;font-weight:600}
 .hist span{color:var(--mut)}
 .empty{color:var(--mut);font-size:15px;margin:0}
+.day{margin-top:22px}
+.day h3 label{cursor:text}
+.mic{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}
+.mic .saved{margin:0}
+.rec{display:inline-flex;align-items:center;gap:8px;min-height:46px;border:0;border-radius:99px;background:var(--g);color:#fff;font-weight:600;padding:0 20px}
+.rec.on{background:#c0392b;animation:pulse 1.4s infinite}
+.rec:disabled{opacity:.5;cursor:not-allowed}
+@keyframes pulse{50%{box-shadow:0 0 0 8px rgba(192,57,43,.2)}}
+.hint{color:var(--mut);font-size:14px;margin:8px 0 0}
+.submitbar{margin-top:22px;text-align:center}
+.submit{width:100%;max-width:420px;min-height:56px;font-size:18px;border-radius:14px}
+.submit:disabled{opacity:.6}
+.mbox h3.sub{font-size:18px;margin:20px 0 4px;padding-top:16px;border-top:1px solid var(--line)}
 </style>
 <section id="page2" class="wrap hidden">
   <button class="back" id="back">← All fields</button>
   <div class="fhead"><div class="sw" id="sw"></div><div><h2 id="fname">Field</h2><p id="fdate"></p></div></div>
   <div class="cols">
-    <div class="panel">
-      <div class="ph"><h3>Activities done</h3><button class="link" id="edit">Edit list</button></div>
-      <ul class="acts" id="acts"></ul>
-      <form class="add" id="addf"><input id="newact" placeholder="Add an activity, e.g. Fencing" maxlength="60" autocomplete="off" aria-label="New activity"><button class="btn">Add</button></form>
+    <div style="display:grid;gap:22px;align-content:start">
+      <div class="panel">
+        <div class="ph"><h3>Activities done</h3><button class="link" id="edit">Edit list</button></div>
+        <ul class="acts" id="acts"></ul>
+        <form class="add" id="addf"><input id="newact" placeholder="Add an activity, e.g. Fencing" maxlength="60" autocomplete="off" aria-label="New activity"><button class="btn">Add</button></form>
+      </div>
+      <div class="panel">
+        <div class="ph"><h3>Soil condition</h3><button class="link" id="sedit">Edit list</button></div>
+        <ul class="acts" id="soil"></ul>
+        <form class="add" id="saddf"><input id="newsoil" placeholder="Add a soil condition, e.g. Stony" maxlength="60" autocomplete="off" aria-label="New soil condition"><button class="btn">Add</button></form>
+      </div>
     </div>
     <div style="display:grid;gap:22px;align-content:start">
       <div class="panel">
@@ -153,12 +184,17 @@ textarea{width:100%;min-height:120px;border:1px solid var(--line);border-radius:
       </div>
     </div>
   </div>
+  <div class="submitbar">
+    <button class="btn submit" id="csv">Submit</button>
+    <p class="hint">Saves everything logged on this device, every field and every date (including day notes), as one CSV file in your GitHub repository.</p>
+  </div>
 </section>
 
 <script>
 {
-const FIELDS=[1,2,3,4,5,6,7];
-const ANG=['45deg','90deg','135deg','0deg','60deg','120deg','30deg'];
+const FIELDS=Array.from({length:10},(_,i)=>i+1);
+const ANG=['45deg','90deg','135deg','0deg','60deg','120deg','30deg','150deg','75deg','105deg'];
+const SDEF=['Dry','Moist','Wet','Waterlogged','Compacted','Cracked','Frozen','Good tilth','Poor drainage','Eroded'];
 const DEF=['Ploughing','Seeding','Fertilising','Spraying','Irrigation','Weeding','Harvesting','Inspection'];
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -166,7 +202,7 @@ const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${Str
 const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const nice=(s,o)=>parse(s).toLocaleDateString(undefined,o||{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 
-let date=ymd(new Date()),field=null,store=null,logs={},acts=DEF.slice(),loaded=false,cfgLoaded=false,editing=false,hist=[],unDate=null,unField=null,timer=null;
+let date=ymd(new Date()),field=null,store=null,logs={},acts=DEF.slice(),soils=SDEF.slice(),sediting=false,loaded=false,cfgLoaded=false,editing=false,hist=[],unDate=null,unField=null,timer=null;
 
 /* storage: online db, or this device as fallback */
 const L={get(){try{return JSON.parse(localStorage.getItem('farm-log')||'{}')}catch{return{}}},put(o){try{localStorage.setItem('farm-log',JSON.stringify(o))}catch{}}};
@@ -178,7 +214,9 @@ function localStore(){
     watchField:(n,cb)=>w(()=>cb(Object.values(L.get().logs||{}).filter(l=>l.field===n))),
     watchConfig:cb=>w(()=>cb(L.get().acts||null,false)),
     saveLog:l=>{const o=L.get();(o.logs=o.logs||{})[l.date+'_'+l.field]=l;L.put(o);emit();return Promise.resolve()},
-    saveConfig:a=>{const o=L.get();o.acts=a;L.put(o);emit();return Promise.resolve()}
+    saveConfig:a=>{const o=L.get();o.acts=a;L.put(o);emit();return Promise.resolve()},
+    watchSoil:cb=>w(()=>cb(L.get().soil||null)),
+    saveSoil:a=>{const o=L.get();o.soil=a;L.put(o);emit();return Promise.resolve()}
   };
 }
 function dbStore(db){
@@ -195,9 +233,10 @@ function queue(key,fn){q[key]=(q[key]||Promise.resolve()).then(fn).catch(()=>{$(
 
 /* date */
 function setDate(d){
+  if(rec)rec.stop();
   date=d;$('date').value=d;$('long').textContent=nice(d);
   $('today').classList.toggle('on',d===ymd(new Date()));
-  subDate();render();
+  subDate();render();showDay();
 }
 function shift(n){const d=parse(date);d.setDate(d.getDate()+n);setDate(ymd(d))}
 function subDate(){
@@ -209,15 +248,16 @@ function subDate(){
 /* views */
 function render(){field?renderField():renderHome()}
 function renderHome(){
-  const visited=FIELDS.filter(n=>logs[n]&&(logs[n].done?.length||logs[n].notes));
-  $('sum').textContent=store?(loaded?`${visited.length} of 7 fields logged`:'Loading…'):'';
+  const has=l=>l&&(l.done?.length||l.soil?.length||l.notes);
+  const visited=FIELDS.filter(n=>has(logs[n]));
+  $('sum').textContent=store?(loaded?`${visited.length} of ${FIELDS.length} fields logged`:'Loading…'):'';
   $('grid').innerHTML=FIELDS.map(n=>{
-    const l=logs[n],d=l?.done||[],v=d.length||l?.notes;
+    const l=logs[n],d=l?.done||[],sl=l?.soil||[],v=has(l);
     return `<button class="fld${v?' done':''}" data-f="${n}" style="--a:${ANG[n-1]}">
       <div class="plot"><b>${n}</b>${v?'<i>✓ Logged</i>':''}</div>
-      <div class="info"><h3>Field ${n}</h3><p>${d.length?esc(d.slice(0,3).join(', '))+(d.length>3?` +${d.length-3} more`:''):v?'Notes only':'No activities logged'}</p></div></button>`}).join('');
+      <div class="info"><h3>Field ${n}</h3><p>${d.length?esc(d.slice(0,3).join(', '))+(d.length>3?` +${d.length-3} more`:''):sl.length?'Soil: '+esc(sl.join(', ')):v?'Notes only':'No activities logged'}</p></div></button>`}).join('');
 }
-function cur(){return logs[field]||{date,field,done:[],notes:''}}
+function cur(){return logs[field]||{date,field,done:[],soil:[],notes:''}}
 function renderField(){
   const l=cur(),done=l.done||[],list=[...acts,...done.filter(a=>!acts.includes(a))],ok=store&&loaded;
   $('sw').style.setProperty('--a',ANG[field-1]);
@@ -225,10 +265,13 @@ function renderField(){
   $('fdate').textContent=nice(date);
   $('edit').textContent=editing?'Done':'Edit list';
   $('acts').innerHTML=list.length?list.map((a,i)=>`<li class="act"><label><input type="checkbox" data-a="${esc(a)}" ${done.includes(a)?'checked':''} ${ok?'':'disabled'}><span>${esc(a)}</span></label>${editing&&acts.includes(a)?`<button class="x" data-x="${esc(a)}" aria-label="Remove ${esc(a)}">×</button>`:''}</li>`).join(''):'<p class="empty">No activities yet. Add one below.</p>';
+  const sd=l.soil||[],slist=[...soils,...sd.filter(a=>!soils.includes(a))];
+  $('sedit').textContent=sediting?'Done':'Edit list';
+  $('soil').innerHTML=slist.length?slist.map(a=>`<li class="act"><label><input type="checkbox" data-s="${esc(a)}" ${sd.includes(a)?'checked':''} ${ok?'':'disabled'}><span>${esc(a)}</span></label>${sediting&&soils.includes(a)?`<button class="x" data-sx="${esc(a)}" aria-label="Remove ${esc(a)}">×</button>`:''}</li>`).join(''):'<p class="empty">No soil conditions yet. Add one below.</p>';
   const t=$('notes');t.disabled=!ok;if(document.activeElement!==t)t.value=l.notes||'';
   $('saved').textContent=!store?'Connecting…':!loaded?'Loading…':l.updated?'Saved '+new Date(l.updated).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'';
-  const h=hist.filter(x=>x.done?.length||x.notes).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,8);
-  $('hist').innerHTML=h.length?h.map(x=>`<li><b>${esc(nice(x.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'}))}</b><span>${esc((x.done||[]).join(', ')||'Notes only')}</span></li>`).join(''):'<p class="empty">No visits logged for this field yet.</p>';
+  const h=hist.filter(x=>x.done?.length||x.soil?.length||x.notes).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,8);
+  $('hist').innerHTML=h.length?h.map(x=>`<li><b>${esc(nice(x.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'}))}</b><span>${esc((x.done||[]).join(', ')||(x.soil?.length?'':'Notes only'))}${x.soil?.length?'<br>Soil: '+esc(x.soil.join(', ')):''}</span></li>`).join(''):'<p class="empty">No visits logged for this field yet.</p>';
 }
 function save(patch){
   if(!store||!loaded)return;
@@ -237,8 +280,8 @@ function save(patch){
   queue(date+'_'+field,()=>store.saveLog(l)).then(()=>render());
 }
 function route(){
-  const m=location.hash.match(/^#field-([1-7])$/),f=m?+m[1]:null;
-  if(f!==field){editing=false;unField&&unField();unField=null;hist=[];}
+  const m=location.hash.match(/^#field-(10|[1-9])$/),f=m?+m[1]:null;
+  if(f!==field){editing=false;sediting=false;unField&&unField();unField=null;hist=[];}
   field=f;
   $('home').classList.toggle('hidden',!!f);$('page2').classList.toggle('hidden',!f);
   if(f&&store&&!unField)unField=store.watchField(f,rows=>{hist=rows;render()});
@@ -255,57 +298,92 @@ addEventListener('hashchange',route);
 $('acts').onchange=e=>{const a=e.target.dataset.a;if(a==null)return;const d=new Set(cur().done||[]);e.target.checked?d.add(a):d.delete(a);save({done:[...d]})};
 $('acts').onclick=e=>{const x=e.target.closest('[data-x]');if(!x||!cfgLoaded)return;acts=acts.filter(a=>a!==x.dataset.x);store.saveConfig(acts);render()};
 $('edit').onclick=()=>{editing=!editing;render()};
+$('soil').onchange=e=>{const a=e.target.dataset.s;if(a==null)return;const d=new Set(cur().soil||[]);e.target.checked?d.add(a):d.delete(a);save({soil:[...d]})};
+$('soil').onclick=e=>{const x=e.target.closest('[data-sx]');if(!x)return;soils=soils.filter(a=>a!==x.dataset.sx);store.saveSoil(soils);render()};
+$('sedit').onclick=()=>{sediting=!sediting;render()};
+$('saddf').onsubmit=e=>{e.preventDefault();const v=$('newsoil').value.trim();if(!v||!store)return;if(!soils.some(a=>a.toLowerCase()===v.toLowerCase())){soils=[...soils,v];store.saveSoil(soils)}$('newsoil').value='';render()};
 $('addf').onsubmit=e=>{e.preventDefault();const v=$('newact').value.trim();if(!v||!store||!cfgLoaded)return;if(!acts.some(a=>a.toLowerCase()===v.toLowerCase())){acts=[...acts,v];store.saveConfig(acts)}$('newact').value='';render()};
 $('notes').oninput=e=>{clearTimeout(timer);$('saved').textContent='Typing…';timer=setTimeout(()=>save({notes:e.target.value}),700)};
 
 /* start */
+/* daily note + voice */
+const dayGet=d=>L.get().daily?.[d]||null;
+function showDay(){const t=$('day'),n=dayGet(date);if(document.activeElement!==t&&!rec)t.value=n?.text||'';$('daysaved').textContent=n?.updated?'Saved '+new Date(n.updated).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''}
+function saveDay(text){const o=L.get();o.daily=o.daily||{};if(text.trim())o.daily[date]={text,updated:Date.now()};else delete o.daily[date];L.put(o);showDay()}
+let dayTimer=null;
+$('day').oninput=e=>{clearTimeout(dayTimer);$('daysaved').textContent='Typing…';const v=e.target.value;dayTimer=setTimeout(()=>saveDay(v),700)};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null;
+if(!SR){$('rec').disabled=true;$('rechint').textContent="Voice recording isn't supported in this browser. Try Chrome, Edge or Safari, or use your keyboard's microphone button.";}
+function recUi(on){$('rec').classList.toggle('on',on);$('rectxt').textContent=on?'Stop':'Record';$('rec').setAttribute('aria-pressed',on)}
+$('rec').onclick=()=>{
+  if(rec){rec.stop();return}
+  const t=$('day');let base=t.value;if(base&&!/\s$/.test(base))base+=' ';let fin='';
+  const r=new SR();rec=r;
+  r.lang=navigator.language||'en-GB';r.continuous=true;r.interimResults=true;
+  r.onresult=e=>{let mid='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)fin+=x[0].transcript.trim()+' ';else mid+=x[0].transcript}t.value=base+fin+mid;$('daysaved').textContent='Listening…'};
+  r.onerror=e=>{$('rechint').textContent=e.error==='not-allowed'||e.error==='service-not-allowed'?'Microphone access was blocked. Allow the microphone for this site in your browser settings, then try again.':e.error==='no-speech'?"Didn't catch anything. Tap Record and try again.":'Recording stopped ('+e.error+'). Tap Record to try again.'};
+  r.onend=()=>{rec=null;recUi(false);t.value=t.value.replace(/\s+$/,'');saveDay(t.value)};
+  try{r.start();recUi(true);$('daysaved').textContent='Listening…'}catch{rec=null;recUi(false)}
+};
+
 /* GitHub export */
-const GH_DEF={token:'',repo:'tashbeeh25/farm-log',folder:'files'};
-const ghGet=()=>{try{return{...GH_DEF,...JSON.parse(localStorage.getItem('farm-gh')||'{}')}}catch{return{...GH_DEF}}};
+const GH_DEF={token:'',repo:'farmer-charlie-uk/farm-log',folder:'files',farm:'Farm field log'};
+const ghGet=()=>{let o;try{o={...GH_DEF,...JSON.parse(localStorage.getItem('farm-gh')||'{}')}}catch{o={...GH_DEF}}if(o.repo==='tashbeeh25/farm-log')o.repo=GH_DEF.repo;return o};
 const ghPut=o=>{try{localStorage.setItem('farm-gh',JSON.stringify(o))}catch{}};
 function toast(html,err){const t=$('toast');t.innerHTML=html;t.className='toast'+(err?' bad':'');clearTimeout(toast.t);toast.t=setTimeout(()=>t.className='toast hidden',err?9000:7000)}
+function showFarm(){const f=ghGet().farm||GH_DEF.farm;$('title').textContent=f;document.title=f}
 function makeCsv(){
-  const all=Object.values(L.get().logs||{}).filter(l=>(l.done||[]).length||l.notes).sort((a,b)=>a.date.localeCompare(b.date)||a.field-b.field);
+  const farm=ghGet().farm||GH_DEF.farm;
+  const all=Object.values(L.get().logs||{}).filter(l=>(l.done||[]).length||(l.soil||[]).length||l.notes).sort((a,b)=>a.date.localeCompare(b.date)||a.field-b.field);
   const c=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-  const rows=[['Date','Field','Activities','Notes'],...all.map(l=>[l.date,'Field '+l.field,(l.done||[]).join('; '),l.notes||''])];
-  return{csv:rows.map(r=>r.map(c).join(',')).join('\r\n'),count:all.length};
+  const days=Object.entries(L.get().daily||{}).filter(([,n])=>n?.text?.trim()).map(([d,n])=>({date:d,field:99,day:n.text}));
+  const list=[...all,...days].sort((a,b)=>a.date.localeCompare(b.date)||a.field-b.field);
+  const rows=[['Farm','Date','Field','Activities','Soil condition','Notes'],...list.map(l=>l.day!=null?[farm,l.date,'General (day note)','','',l.day]:[farm,l.date,'Field '+l.field,(l.done||[]).join('; '),(l.soil||[]).join('; '),l.notes||''])];
+  return{csv:rows.map(r=>r.map(c).join(',')).join('\r\n'),count:list.length,farm};
 }
 function b64(str){const b=new TextEncoder().encode(str);let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode(...b.subarray(i,i+0x8000));return btoa(s)}
 async function exportCsv(){
   const g=ghGet();
-  if(!g.token){openGh();return}
-  const{csv,count}=makeCsv();
-  if(!count){toast('Nothing logged yet, so there is nothing to export.',true);return}
+  const{csv,count,farm}=makeCsv();
+  if(!count){toast('Nothing logged yet, so there is nothing to submit.',true);return}
   const d=new Date(),p=n=>String(n).padStart(2,'0');
-  const name=`farm-log-${ymd(d)}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.csv`;
+  const slug=farm.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g,'').trim().replace(/[\s_-]+/g,'-').slice(0,40)||'farm-log';
+  const name=`${slug}-${ymd(d)}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.csv`;
   const folder=g.folder.replace(/^\/+|\/+$/g,'');
+  if(!g.token){
+    /* no token: download the file, then open GitHub's upload page in the right folder */
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove();
+    const up=`https://github.com/${g.repo}/upload/main/${folder.split('/').map(encodeURIComponent).join('/')}`;
+    const w=window.open(up,'_blank','noopener');
+    toast(`Downloaded <b>${esc(name)}</b>. To finish submitting, ${w?'in the GitHub tab that opened,':''} drag the file in and press <b>Commit changes</b>. <a href="${esc(up)}" target="_blank" rel="noopener">Open GitHub upload</a>`);
+    return;
+  }
   const path=(folder?folder+'/':'')+name;
-  const btn=$('csv');btn.disabled=true;btn.textContent='Exporting…';
+  const btn=$('csv');btn.disabled=true;btn.textContent='Submitting…';
   try{
     const r=await fetch(`https://api.github.com/repos/${g.repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}`,{
       method:'PUT',
       headers:{Authorization:'Bearer '+g.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},
-      body:JSON.stringify({message:`Farm log export ${ymd(d)} ${p(d.getHours())}:${p(d.getMinutes())}`,content:b64(csv)})
+      body:JSON.stringify({message:`${farm} submission ${ymd(d)} ${p(d.getHours())}:${p(d.getMinutes())}`,content:b64(csv)})
     });
     const j=await r.json().catch(()=>({}));
     if(!r.ok){
       const why=r.status===401?'The token is wrong or has expired.':r.status===403||r.status===404?`The token can't write to ${esc(g.repo)}. Check the repository name and that the token has Contents: Read and write.`:esc(j.message||('Error '+r.status));
-      toast('Export failed. '+why,true);if(r.status===401)openGh();return;
+      toast('Submit failed. '+why,true);if(r.status===401)openGh();return;
     }
     const url=j.content?.html_url;
-    toast(`Saved ${count} entr${count===1?'y':'ies'} to GitHub as <b>${esc(path)}</b>.`+(url&&/^https:\/\/github\.com\//.test(url)?` <a href="${esc(url)}" target="_blank" rel="noopener">View file</a>`:''));
-  }catch(e){toast('Export failed. Check your internet connection and try again.',true)}
-  finally{btn.disabled=false;btn.textContent='Export CSV'}
+    toast(`Submitted. Saved ${count} entr${count===1?'y':'ies'} to GitHub as <b>${esc(path)}</b>.`+(url&&/^https:\/\/github\.com\//.test(url)?` <a href="${esc(url)}" target="_blank" rel="noopener">View file</a>`:''));
+  }catch(e){toast('Submit failed. Check your internet connection and try again.',true)}
+  finally{btn.disabled=false;btn.textContent='Submit'}
 }
-function openGh(){const g=ghGet();$('ghtoken').value=g.token;$('ghrepo').value=g.repo;$('ghfolder').value=g.folder;$('gherr').textContent='';$('gh').classList.remove('hidden');(g.token?$('ghrepo'):$('ghtoken')).focus()}
+function openGh(){const g=ghGet();$('farmname').value=g.farm||GH_DEF.farm;$('ghtoken').value=g.token;$('ghrepo').value=g.repo;$('ghfolder').value=g.folder;$('gherr').textContent='';$('gh').classList.remove('hidden');$('farmname').focus()}
 const closeGh=()=>$('gh').classList.add('hidden');
 $('ghf').onsubmit=e=>{
   e.preventDefault();
-  const token=$('ghtoken').value.trim(),repo=$('ghrepo').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/+$/,''),folder=$('ghfolder').value.trim();
-  if(!token){$('gherr').textContent='Paste your GitHub token.';return}
-  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){$('gherr').textContent='Repository should look like tashbeeh25/farm-log.';return}
-  const first=!ghGet().token;ghPut({token,repo,folder});closeGh();
-  first?exportCsv():toast('GitHub settings saved.');
+  const farm=$('farmname').value.trim()||GH_DEF.farm,token=$('ghtoken').value.trim(),repo=$('ghrepo').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/+$/,''),folder=$('ghfolder').value.trim();
+    if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){$('gherr').textContent='Repository should look like farmer-charlie-uk/farm-log.';return}
+  ghPut({...ghGet(),farm,token,repo,folder});closeGh();showFarm();toast('Settings saved.');
 };
 $('ghforget').onclick=()=>{ghPut({...ghGet(),token:''});closeGh();toast('Token removed from this browser.')};
 $('ghcancel').onclick=closeGh;
@@ -313,8 +391,10 @@ $('gh').onclick=e=>{if(e.target.id==='gh')closeGh()};
 addEventListener('keydown',e=>{if(e.key==='Escape')closeGh()});
 $('csv').onclick=exportCsv;
 $('ghset').onclick=openGh;
+showFarm();
 store=localStore();
 store.watchConfig(list=>{if(list)acts=list;cfgLoaded=true;render()});
+store.watchSoil(list=>{if(list)soils=list;render()});
 setDate(date);route();
 }
 </script>
