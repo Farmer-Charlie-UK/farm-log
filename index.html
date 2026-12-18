@@ -186,7 +186,7 @@ textarea{width:100%;min-height:120px;border:1px solid var(--line);border-radius:
   </div>
   <div class="submitbar">
     <button class="btn submit" id="csv">Submit</button>
-    <p class="hint">Saves everything logged on this device, every field and every date (including day notes), as one CSV file in your GitHub repository.</p>
+    <p class="hint">Saves everything logged on this device, every field and every date (including day notes), to one shared log file in your GitHub repository. New entries are added and changed ones are updated.</p>
   </div>
 </section>
 
@@ -333,47 +333,88 @@ const ghGet=()=>{let o;try{o={...GH_DEF,...JSON.parse(localStorage.getItem('farm
 const ghPut=o=>{try{localStorage.setItem('farm-gh',JSON.stringify(o))}catch{}};
 function toast(html,err){const t=$('toast');t.innerHTML=html;t.className='toast'+(err?' bad':'');clearTimeout(toast.t);toast.t=setTimeout(()=>t.className='toast hidden',err?9000:7000)}
 function showFarm(){const f=ghGet().farm||GH_DEF.farm;$('title').textContent=f;document.title=f}
-function makeCsv(){
-  const farm=ghGet().farm||GH_DEF.farm;
-  const all=Object.values(L.get().logs||{}).filter(l=>(l.done||[]).length||(l.soil||[]).length||l.notes).sort((a,b)=>a.date.localeCompare(b.date)||a.field-b.field);
-  const c=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-  const days=Object.entries(L.get().daily||{}).filter(([,n])=>n?.text?.trim()).map(([d,n])=>({date:d,field:99,day:n.text}));
-  const list=[...all,...days].sort((a,b)=>a.date.localeCompare(b.date)||a.field-b.field);
-  const rows=[['Farm','Date','Field','Activities','Soil condition','Notes'],...list.map(l=>l.day!=null?[farm,l.date,'General (day note)','','',l.day]:[farm,l.date,'Field '+l.field,(l.done||[]).join('; '),(l.soil||[]).join('; '),l.notes||''])];
-  return{csv:rows.map(r=>r.map(c).join(',')).join('\r\n'),count:list.length,farm};
+const COLS=['Farm','Date','Field','Activities','Soil condition','Notes','Last submitted'];
+const keyOf=r=>[r['Farm'],r['Date'],r['Field']].join('|');
+function deviceRows(stamp){
+  const farm=ghGet().farm||GH_DEF.farm,o=L.get();
+  const logs=Object.values(o.logs||{}).filter(l=>(l.done||[]).length||(l.soil||[]).length||l.notes).map(l=>({'Farm':farm,'Date':l.date,'Field':'Field '+l.field,'Activities':(l.done||[]).join('; '),'Soil condition':(l.soil||[]).join('; '),'Notes':l.notes||'','Last submitted':stamp}));
+  const days=Object.entries(o.daily||{}).filter(([,n])=>n?.text?.trim()).map(([d,n])=>({'Farm':farm,'Date':d,'Field':'General (day note)','Activities':'','Soil condition':'','Notes':n.text,'Last submitted':stamp}));
+  return{rows:[...logs,...days],farm};
+}
+function parseCsv(t){
+  const out=[];let row=[],f='',q=false;t=t.replace(/^\uFEFF/,'');
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===','){row.push(f);f=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);f='';if(row.some(x=>x!==''))out.push(row);row=[]}
+    else f+=c}
+  row.push(f);if(row.some(x=>x!==''))out.push(row);
+  if(!out.length)return[];const h=out[0];
+  return out.slice(1).map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]??''])));
+}
+const fieldSort=v=>{const m=/^Field (\d+)$/.exec(v);return m?+m[1]:999};
+function toCsv(rows){const c=v=>'"'+String(v??'').replace(/"/g,'""')+'"';return[COLS,...rows.map(r=>COLS.map(k=>r[k]??''))].map(r=>r.map(c).join(',')).join('\r\n')+'\r\n'}
+function merge(existing,mine){
+  const m=new Map(existing.map(r=>[keyOf(r),r]));let changed=0;
+  mine.forEach(r=>{const old=m.get(keyOf(r));const same=old&&COLS.slice(0,6).every(k=>(old[k]??'')===(r[k]??''));if(!same)changed++;m.set(keyOf(r),same?old:r)});
+  merge.changed=changed;
+  return[...m.values()].sort((a,b)=>(a['Date']||'').localeCompare(b['Date']||'')||fieldSort(a['Field'])-fieldSort(b['Field']));
 }
 function b64(str){const b=new TextEncoder().encode(str);let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode(...b.subarray(i,i+0x8000));return btoa(s)}
+const unb64=x=>new TextDecoder().decode(Uint8Array.from(atob(x.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+async function readMaster(g,path,auth){
+  const H={Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(auth?{Authorization:'Bearer '+g.token}:{})};
+  const api=`https://api.github.com/repos/${g.repo}`;
+  const r=await fetch(`${api}/contents/${path.split('/').map(encodeURIComponent).join('/')}?t=${Date.now()}`,{headers:H,cache:'no-store'});
+  if(r.status===404)return{rows:[],sha:null,missing:true,status:404};
+  if(!r.ok)return{error:r.status,msg:(await r.json().catch(()=>({}))).message};
+  const j=await r.json();let text;
+  if(j.content)text=unb64(j.content);
+  else{const br=await fetch(`${api}/git/blobs/${j.sha}`,{headers:H});const bj=await br.json();text=unb64(bj.content||'')}
+  return{rows:parseCsv(text),sha:j.sha};
+}
 async function exportCsv(){
-  const g=ghGet();
-  const{csv,count,farm}=makeCsv();
-  if(!count){toast('Nothing logged yet, so there is nothing to submit.',true);return}
-  const d=new Date(),p=n=>String(n).padStart(2,'0');
-  const slug=farm.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g,'').trim().replace(/[\s_-]+/g,'-').slice(0,40)||'farm-log';
-  const name=`${slug}-${ymd(d)}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.csv`;
+  const g=ghGet(),d=new Date(),p=n=>String(n).padStart(2,'0');
+  const stamp=`${ymd(d)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  const{rows:mine,farm}=deviceRows(stamp);
+  if(!mine.length){toast('Nothing logged yet, so there is nothing to submit.',true);return}
+  const slug=farm.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g,'').trim().replace(/[\s_-]+/g,'-').slice(0,40)||'farm';
+  const name=`${slug}-log.csv`;
   const folder=g.folder.replace(/^\/+|\/+$/g,'');
-  if(!g.token){
-    /* no token: download the file, then open GitHub's upload page in the right folder */
-    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove();
-    const up=`https://github.com/${g.repo}/upload/main/${folder.split('/').map(encodeURIComponent).join('/')}`;
-    const w=window.open(up,'_blank','noopener');
-    toast(`Downloaded <b>${esc(name)}</b>. To finish submitting, ${w?'in the GitHub tab that opened,':''} drag the file in and press <b>Commit changes</b>. <a href="${esc(up)}" target="_blank" rel="noopener">Open GitHub upload</a>`);
-    return;
-  }
   const path=(folder?folder+'/':'')+name;
   const btn=$('csv');btn.disabled=true;btn.textContent='Submitting…';
   try{
-    const r=await fetch(`https://api.github.com/repos/${g.repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}`,{
-      method:'PUT',
-      headers:{Authorization:'Bearer '+g.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},
-      body:JSON.stringify({message:`${farm} submission ${ymd(d)} ${p(d.getHours())}:${p(d.getMinutes())}`,content:b64(csv)})
-    });
-    const j=await r.json().catch(()=>({}));
-    if(!r.ok){
-      const why=r.status===401?'The token is wrong or has expired.':r.status===403||r.status===404?`The token can't write to ${esc(g.repo)}. Check the repository name and that the token has Contents: Read and write.`:esc(j.message||('Error '+r.status));
-      toast('Submit failed. '+why,true);if(r.status===401)openGh();return;
+    if(!g.token){
+      /* no token: merge with the copy on GitHub if it can be read, download, then open GitHub's upload page */
+      let ex=[];try{const m=await readMaster(g,path,false);if(m.rows)ex=m.rows}catch{}
+      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([toCsv(merge(ex,mine))],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove();
+      const up=`https://github.com/${g.repo}/upload/main/${folder.split('/').map(encodeURIComponent).join('/')}`;
+      const w=window.open(up,'_blank','noopener');
+      toast(`Downloaded <b>${esc(name)}</b>, the full log with your entries added. To finish, ${w?'in the GitHub tab that opened, ':''}drag it in and press <b>Commit changes</b>. It replaces the old copy. <a href="${esc(up)}" target="_blank" rel="noopener">Open GitHub upload</a>`);
+      return;
     }
-    const url=j.content?.html_url;
-    toast(`Submitted. Saved ${count} entr${count===1?'y':'ies'} to GitHub as <b>${esc(path)}</b>.`+(url&&/^https:\/\/github\.com\//.test(url)?` <a href="${esc(url)}" target="_blank" rel="noopener">View file</a>`:''));
+    for(let attempt=0;attempt<3;attempt++){
+      const m=await readMaster(g,path,true);
+      if(m.error){const why=m.error===401?'The token is wrong or has expired.':m.error===403?`The token can't reach ${esc(g.repo)}. It may still be waiting for approval by an organisation owner.`:esc(m.msg||('Error '+m.error));toast('Submit failed. '+why,true);if(m.error===401)openGh();return}
+      const all=merge(m.rows,mine);
+      const added=merge.changed;
+      if(m.sha&&!added){toast('Everything on this device is already in the log. Nothing new to add.');return}
+      const r=await fetch(`https://api.github.com/repos/${g.repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}`,{
+        method:'PUT',
+        headers:{Authorization:'Bearer '+g.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},
+        body:JSON.stringify({message:`${farm} submission ${stamp}`,content:b64(toCsv(all)),...(m.sha?{sha:m.sha}:{})})
+      });
+      if(r.status===409||r.status===422&&m.sha)continue; /* someone else submitted at the same moment: re-read and try again */
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok){
+        const why=r.status===401?'The token is wrong or has expired.':r.status===403||r.status===404?`The token can't write to ${esc(g.repo)}. Check the repository name, that the token has Contents: Read and write, and that an organisation owner has approved it.`:esc(j.message||('Error '+r.status));
+        toast('Submit failed. '+why,true);if(r.status===401)openGh();return;
+      }
+      const url=j.content?.html_url;
+      toast(`Submitted. ${added} entr${added===1?'y':'ies'} added or updated in <b>${esc(path)}</b> (${all.length} rows in total).`+(url&&/^https:\/\/github\.com\//.test(url)?` <a href="${esc(url)}" target="_blank" rel="noopener">View file</a>`:''));
+      return;
+    }
+    toast('Submit failed because someone else was submitting at the same time. Please try again.',true);
   }catch(e){toast('Submit failed. Check your internet connection and try again.',true)}
   finally{btn.disabled=false;btn.textContent='Submit'}
 }
