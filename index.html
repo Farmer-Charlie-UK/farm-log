@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Farm field log</title>
+<title>Shimpling Park Farm</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -53,7 +53,7 @@ header h1{font-size:clamp(30px,6vw,46px);font-weight:800}
 </style>
 <header>
   <div class="wrap">
-    <div class="top"><h1 id="title">Farm field log</h1><div class="hbtns"><button class="today" id="ghset" aria-label="Settings" title="Settings: farm name and GitHub">⚙</button></div></div>
+    <div class="top"><h1 id="title">Shimpling Park Farm</h1><div class="hbtns"><button class="today" id="ghset" aria-label="Settings" title="Settings: farm name and GitHub">⚙</button></div></div>
     <div class="datebar">
       <span class="lbl">Date of visit</span>
       <button class="arrow" id="prev" aria-label="Previous day">‹</button>
@@ -70,7 +70,7 @@ header h1{font-size:clamp(30px,6vw,46px);font-weight:800}
 <div class="modal hidden" id="gh">
   <form class="mbox" id="ghf">
     <h2>Settings</h2>
-    <label for="farmname">Farm name</label><input id="farmname" autocomplete="off" maxlength="80" placeholder="Farm field log">
+    <label for="farmname">Farm name</label><input id="farmname" autocomplete="off" maxlength="80" placeholder="Shimpling Park Farm">
     <h3 class="sub">Saving to GitHub</h3>
     <p>Optional. Without a token, Submit downloads the CSV and opens GitHub's upload page in this folder. With a token, Submit saves straight to GitHub. The token stays in this browser only.</p>
     <label for="ghtoken">GitHub token</label><input id="ghtoken" type="password" autocomplete="off" placeholder="github_pat_…">
@@ -169,7 +169,7 @@ textarea{width:100%;min-height:120px;border:1px solid var(--line);border-radius:
       <div class="panel">
         <div class="ph"><h3>Soil condition</h3><button class="link" id="sedit">Edit list</button></div>
         <ul class="acts" id="soil"></ul>
-        <form class="add" id="saddf"><input id="newsoil" placeholder="Add a soil condition, e.g. Stony" maxlength="60" autocomplete="off" aria-label="New soil condition"><button class="btn">Add</button></form>
+        <form class="add" id="saddf"><input id="newsoil" placeholder="Add a soil condition, e.g. Frozen" maxlength="60" autocomplete="off" aria-label="New soil condition"><button class="btn">Add</button></form>
       </div>
     </div>
     <div style="display:grid;gap:22px;align-content:start">
@@ -194,7 +194,7 @@ textarea{width:100%;min-height:120px;border:1px solid var(--line);border-radius:
 {
 const FIELDS=Array.from({length:10},(_,i)=>i+1);
 const ANG=['45deg','90deg','135deg','0deg','60deg','120deg','30deg','150deg','75deg','105deg'];
-const SDEF=['Dry','Moist','Wet','Waterlogged','Compacted','Cracked','Frozen','Good tilth','Poor drainage','Eroded'];
+const SDEF=['Extremely dry','Dry','Standard for season','Too moist'];
 const DEF=['Ploughing','Seeding','Fertilising','Spraying','Irrigation','Weeding','Harvesting','Inspection'];
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -215,8 +215,8 @@ function localStore(){
     watchConfig:cb=>w(()=>cb(L.get().acts||null,false)),
     saveLog:l=>{const o=L.get();(o.logs=o.logs||{})[l.date+'_'+l.field]=l;L.put(o);emit();return Promise.resolve()},
     saveConfig:a=>{const o=L.get();o.acts=a;L.put(o);emit();return Promise.resolve()},
-    watchSoil:cb=>w(()=>cb(L.get().soil||null)),
-    saveSoil:a=>{const o=L.get();o.soil=a;L.put(o);emit();return Promise.resolve()}
+    watchSoil:cb=>w(()=>cb(L.get().soilList||null)),
+    saveSoil:a=>{const o=L.get();o.soilList=a;L.put(o);emit();return Promise.resolve()}
   };
 }
 function dbStore(db){
@@ -298,7 +298,7 @@ addEventListener('hashchange',route);
 $('acts').onchange=e=>{const a=e.target.dataset.a;if(a==null)return;const d=new Set(cur().done||[]);e.target.checked?d.add(a):d.delete(a);save({done:[...d]})};
 $('acts').onclick=e=>{const x=e.target.closest('[data-x]');if(!x||!cfgLoaded)return;acts=acts.filter(a=>a!==x.dataset.x);store.saveConfig(acts);render()};
 $('edit').onclick=()=>{editing=!editing;render()};
-$('soil').onchange=e=>{const a=e.target.dataset.s;if(a==null)return;const d=new Set(cur().soil||[]);e.target.checked?d.add(a):d.delete(a);save({soil:[...d]})};
+$('soil').onchange=e=>{const a=e.target.dataset.s;if(a==null)return;save({soil:e.target.checked?[a]:[]})};
 $('soil').onclick=e=>{const x=e.target.closest('[data-sx]');if(!x)return;soils=soils.filter(a=>a!==x.dataset.sx);store.saveSoil(soils);render()};
 $('sedit').onclick=()=>{sediting=!sediting;render()};
 $('saddf').onsubmit=e=>{e.preventDefault();const v=$('newsoil').value.trim();if(!v||!store)return;if(!soils.some(a=>a.toLowerCase()===v.toLowerCase())){soils=[...soils,v];store.saveSoil(soils)}$('newsoil').value='';render()};
@@ -328,8 +328,8 @@ $('rec').onclick=()=>{
 };
 
 /* GitHub export */
-const GH_DEF={token:'',repo:'farmer-charlie-uk/farm-log',folder:'files',farm:'Farm field log'};
-const ghGet=()=>{let o;try{o={...GH_DEF,...JSON.parse(localStorage.getItem('farm-gh')||'{}')}}catch{o={...GH_DEF}}if(o.repo==='tashbeeh25/farm-log')o.repo=GH_DEF.repo;return o};
+const GH_DEF={token:'',repo:'farmer-charlie-uk/farm-log',folder:'files',farm:'Shimpling Park Farm'};
+const ghGet=()=>{let o;try{o={...GH_DEF,...JSON.parse(localStorage.getItem('farm-gh')||'{}')}}catch{o={...GH_DEF}}if(o.repo==='tashbeeh25/farm-log')o.repo=GH_DEF.repo;if(!o.farm||o.farm==='Farm field log')o.farm=GH_DEF.farm;return o};
 const ghPut=o=>{try{localStorage.setItem('farm-gh',JSON.stringify(o))}catch{}};
 function toast(html,err){const t=$('toast');t.innerHTML=html;t.className='toast'+(err?' bad':'');clearTimeout(toast.t);toast.t=setTimeout(()=>t.className='toast hidden',err?9000:7000)}
 function showFarm(){const f=ghGet().farm||GH_DEF.farm;$('title').textContent=f;document.title=f}
