@@ -6,7 +6,7 @@
 <title>Shimpling Park Farm</title>
 <script>
 /* ===== SUBMIT SERVICE: paste your Cloudflare Worker address here (see SETUP.md) ===== */
-const SUBMIT_URL = "PASTE_YOUR_WORKER_URL_HERE"; // e.g. https://farm-log-submit.yourname.workers.dev
+const SUBMIT_URL = "https://farm-log-submit.farid-b21.workers.dev"; // e.g. https://farm-log-submit.yourname.workers.dev
 /* =================================================================================== */
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -398,7 +398,7 @@ async function exportCsv(){
   const btn=$('csv');btn.disabled=true;btn.textContent='Submitting…';
   try{
     if(SERVICE){
-      if(!g.pass&&needPass!==false){openGh(true);return}
+      if(!g.pass&&needPass===true){openGh(true);return}
       let r,j={};
       try{r=await fetch(SUBMIT_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({passcode:g.pass||'',rows:mine.map(({'Last submitted':_,...x})=>x)})});j=await r.json().catch(()=>({}))}
       catch{toast('Submit failed. Check your internet connection and try again. Your entries are still saved on this phone.',true);return}
@@ -447,7 +447,7 @@ const closeGh=()=>{$('gh').classList.add('hidden');pendingSubmit=false};
 $('ghf').onsubmit=e=>{
   e.preventDefault();
   const pass=$('farmpass').value,farm=$('farmname').value.trim()||GH_DEF.farm,token=$('ghtoken').value.trim(),repo=$('ghrepo').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/+$/,''),folder=$('ghfolder').value.trim();
-  if(SERVICE&&pendingSubmit&&needPass!==false&&!pass){$('gherr').textContent='Enter the farm passcode.';return}
+  if(SERVICE&&pendingSubmit&&needPass===true&&!pass){$('gherr').textContent='Enter the farm passcode.';return}
   if(!SERVICE&&!/^[\w.-]+\/[\w.-]+$/.test(repo)){$('gherr').textContent='Repository should look like farmer-charlie-uk/farm-log.';return}
   const go=pendingSubmit;ghPut({...ghGet(),farm,pass,token,repo:repo||GH_DEF.repo,folder});closeGh();showFarm();if(go)exportCsv();else toast('Settings saved.');
 };
