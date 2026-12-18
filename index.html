@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shimpling Park Farm</title>
+<script>
+/* ===== SUBMIT SERVICE: paste your Cloudflare Worker address here (see SETUP.md) ===== */
+const SUBMIT_URL = "PASTE_YOUR_WORKER_URL_HERE"; // e.g. https://farm-log-submit.yourname.workers.dev
+/* =================================================================================== */
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -64,18 +69,26 @@ header h1{font-size:clamp(30px,6vw,46px);font-weight:800}
     </div>
   </div>
 </header>
-<div class="note"><div class="wrap">Entries are saved on this device and browser. When you finish a field, press Submit at the bottom of its page to save everything to GitHub.</div></div>
+<div class="note"><div class="wrap">Entries are saved on this device and browser. When you finish a field, press Submit at the bottom of its page to add your entries to the farm log.</div></div>
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 <div class="modal hidden" id="gh">
   <form class="mbox" id="ghf">
     <h2>Settings</h2>
     <label for="farmname">Farm name</label><input id="farmname" autocomplete="off" maxlength="80" placeholder="Shimpling Park Farm">
+    <div id="passsec">
+      <label for="farmpass">Farm passcode</label><input id="farmpass" type="password" autocomplete="off" placeholder="Ask the farm manager">
+      <p class="hint">Needed once on each phone before you can submit.</p>
+    </div>
+    <div id="ghsec">
     <h3 class="sub">Saving to GitHub</h3>
     <p>Optional. Without a token, Submit downloads the CSV and opens GitHub's upload page in this folder. With a token, Submit saves straight to GitHub. The token stays in this browser only.</p>
     <label for="ghtoken">GitHub token</label><input id="ghtoken" type="password" autocomplete="off" placeholder="github_pat_…">
     <label for="ghrepo">Repository</label><input id="ghrepo" autocomplete="off" placeholder="farmer-charlie-uk/farm-log">
     <label for="ghfolder">Folder</label><input id="ghfolder" autocomplete="off" placeholder="files">
+    <button type="button" class="ghost" id="ghlink" style="margin-top:12px;width:100%">Copy setup link for another phone</button>
+    <p class="hint">Opening this link on a phone sets it up to submit, with no typing. The link contains the token, so only send it to people you trust.</p>
+    </div>
     <div class="err" id="gherr"></div>
     <div class="mrow"><button type="button" class="ghost" id="ghforget">Forget token</button><span style="flex:1"></span><button type="button" class="ghost" id="ghcancel">Cancel</button><button class="btn">Save</button></div>
   </form>
@@ -384,6 +397,17 @@ async function exportCsv(){
   const path=(folder?folder+'/':'')+name;
   const btn=$('csv');btn.disabled=true;btn.textContent='Submitting…';
   try{
+    if(SERVICE){
+      if(!g.pass&&needPass!==false){openGh(true);return}
+      let r,j={};
+      try{r=await fetch(SUBMIT_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({passcode:g.pass||'',rows:mine.map(({'Last submitted':_,...x})=>x)})});j=await r.json().catch(()=>({}))}
+      catch{toast('Submit failed. Check your internet connection and try again. Your entries are still saved on this phone.',true);return}
+      if(r.status===401){ghPut({...ghGet(),pass:''});openGh(true,'That passcode is wrong. Please check it and try again.');return}
+      if(!r.ok){toast('Submit failed. '+esc(j.error||('Error '+r.status)),true);return}
+      const url=j.url&&/^https:\/\/github\.com\//.test(j.url)?j.url:'';
+      toast((j.added?`Submitted. ${j.added} entr${j.added===1?'y':'ies'} added or updated in the farm log`:'Everything on this phone is already in the farm log')+` (${j.total} rows in total).`+(url?` <a href="${esc(url)}" target="_blank" rel="noopener">View file</a>`:''));
+      return;
+    }
     if(!g.token){
       /* no token: merge with the copy on GitHub if it can be read, download, then open GitHub's upload page */
       let ex=[];try{const m=await readMaster(g,path,false);if(m.rows)ex=m.rows}catch{}
@@ -418,24 +442,43 @@ async function exportCsv(){
   }catch(e){toast('Submit failed. Check your internet connection and try again.',true)}
   finally{btn.disabled=false;btn.textContent='Submit'}
 }
-function openGh(){const g=ghGet();$('farmname').value=g.farm||GH_DEF.farm;$('ghtoken').value=g.token;$('ghrepo').value=g.repo;$('ghfolder').value=g.folder;$('gherr').textContent='';$('gh').classList.remove('hidden');$('farmname').focus()}
-const closeGh=()=>$('gh').classList.add('hidden');
+function openGh(forPass,msg){const g=ghGet();$('farmpass').value=g.pass||'';$('farmname').value=g.farm||GH_DEF.farm;$('ghtoken').value=g.token;$('ghrepo').value=g.repo;$('ghfolder').value=g.folder;$('gherr').textContent=msg||(forPass?'Enter the farm passcode, then press Save to submit.':'');$('gh').classList.remove('hidden');(forPass?$('farmpass'):$('farmname')).focus();pendingSubmit=!!forPass}
+const closeGh=()=>{$('gh').classList.add('hidden');pendingSubmit=false};
 $('ghf').onsubmit=e=>{
   e.preventDefault();
-  const farm=$('farmname').value.trim()||GH_DEF.farm,token=$('ghtoken').value.trim(),repo=$('ghrepo').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/+$/,''),folder=$('ghfolder').value.trim();
-    if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){$('gherr').textContent='Repository should look like farmer-charlie-uk/farm-log.';return}
-  ghPut({...ghGet(),farm,token,repo,folder});closeGh();showFarm();toast('Settings saved.');
+  const pass=$('farmpass').value,farm=$('farmname').value.trim()||GH_DEF.farm,token=$('ghtoken').value.trim(),repo=$('ghrepo').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/+$/,''),folder=$('ghfolder').value.trim();
+  if(SERVICE&&pendingSubmit&&needPass!==false&&!pass){$('gherr').textContent='Enter the farm passcode.';return}
+  if(!SERVICE&&!/^[\w.-]+\/[\w.-]+$/.test(repo)){$('gherr').textContent='Repository should look like farmer-charlie-uk/farm-log.';return}
+  const go=pendingSubmit;ghPut({...ghGet(),farm,pass,token,repo:repo||GH_DEF.repo,folder});closeGh();showFarm();if(go)exportCsv();else toast('Settings saved.');
+};
+$('ghlink').onclick=async()=>{
+  const t=$('ghtoken').value.trim()||ghGet().token;
+  if(!t){$('gherr').textContent='Paste the GitHub token first.';return}
+  const link=location.href.split('#')[0]+'#setup='+encodeURIComponent(t);
+  try{await navigator.clipboard.writeText(link);$('gherr').textContent='';toast('Setup link copied. Send it privately (for example by text message) and open it once on each phone.')}
+  catch{$('gherr').textContent='Could not copy automatically. Copy this link: '+link}
 };
 $('ghforget').onclick=()=>{ghPut({...ghGet(),token:''});closeGh();toast('Token removed from this browser.')};
 $('ghcancel').onclick=closeGh;
 $('gh').onclick=e=>{if(e.target.id==='gh')closeGh()};
 addEventListener('keydown',e=>{if(e.key==='Escape')closeGh()});
 $('csv').onclick=exportCsv;
-$('ghset').onclick=openGh;
+$('ghset').onclick=()=>openGh();
+const show=(id,on)=>$(id).classList.toggle('hidden',!on);
+const SERVICE=/^https:\/\//.test(SUBMIT_URL);let needPass=null,pendingSubmit=false;
+show('ghsec',!SERVICE);show('passsec',SERVICE);show('ghforget',!SERVICE);
+if(SERVICE)fetch(SUBMIT_URL).then(r=>r.json()).then(j=>{needPass=!!j.passcodeRequired;show('passsec',needPass)}).catch(()=>{});
 showFarm();
 store=localStore();
 store.watchConfig(list=>{if(list)acts=list;cfgLoaded=true;render()});
 store.watchSoil(list=>{if(list)soils=list;render()});
+/* private setup link: #setup=TOKEN stores the token on this phone, then removes it from the address bar */
+function setupLink(){const m=location.hash.match(/^#setup=(.+)$/);
+ if(m){let t='';try{t=decodeURIComponent(m[1]).trim()}catch{}
+  history.replaceState(null,'',location.pathname+location.search);
+  if(/^(github_pat_|ghp_)[\w]+$/.test(t)){ghPut({...ghGet(),token:t});setTimeout(()=>toast('This phone is set up. Submit will now save straight to the farm log.'),300)}
+  else setTimeout(()=>toast('That setup link is not valid. Ask for a new one.',true),300)}}
+setupLink();addEventListener('hashchange',setupLink);
 setDate(date);route();
 }
 </script>
