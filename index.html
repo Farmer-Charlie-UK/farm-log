@@ -72,7 +72,7 @@ header h1{font-size:clamp(30px,6vw,46px);font-weight:800}
     <h2>Export to GitHub</h2>
     <p>Each export is saved as a new CSV file in your repository. The token stays in this browser only and is never put in the page's code.</p>
     <label for="ghtoken">GitHub token</label><input id="ghtoken" type="password" autocomplete="off" placeholder="github_pat_…">
-    <label for="ghrepo">Repository</label><input id="ghrepo" autocomplete="off" placeholder="tashbeeh25/farm-log">
+    <label for="ghrepo">Repository</label><input id="ghrepo" autocomplete="off" placeholder="farmer-charlie-uk/farm-log">
     <label for="ghfolder">Folder</label><input id="ghfolder" autocomplete="off" placeholder="files">
     <div class="err" id="gherr"></div>
     <div class="mrow"><button type="button" class="ghost" id="ghforget">Forget token</button><span style="flex:1"></span><button type="button" class="ghost" id="ghcancel">Cancel</button><button class="btn">Save</button></div>
@@ -260,7 +260,7 @@ $('notes').oninput=e=>{clearTimeout(timer);$('saved').textContent='Typing…';ti
 
 /* start */
 /* GitHub export */
-const GH_DEF={token:'',repo:'tashbeeh25/farm-log',folder:'files'};
+const GH_DEF={token:'',repo:'farmer-charlie-uk/farm-log',folder:'files'};
 const ghGet=()=>{try{return{...GH_DEF,...JSON.parse(localStorage.getItem('farm-gh')||'{}')}}catch{return{...GH_DEF}}};
 const ghPut=o=>{try{localStorage.setItem('farm-gh',JSON.stringify(o))}catch{}};
 function toast(html,err){const t=$('toast');t.innerHTML=html;t.className='toast'+(err?' bad':'');clearTimeout(toast.t);toast.t=setTimeout(()=>t.className='toast hidden',err?9000:7000)}
@@ -303,7 +303,7 @@ $('ghf').onsubmit=e=>{
   e.preventDefault();
   const token=$('ghtoken').value.trim(),repo=$('ghrepo').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/+$/,''),folder=$('ghfolder').value.trim();
   if(!token){$('gherr').textContent='Paste your GitHub token.';return}
-  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){$('gherr').textContent='Repository should look like tashbeeh25/farm-log.';return}
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){$('gherr').textContent='Repository should look like farmer-charlie-uk/farm-log.';return}
   const first=!ghGet().token;ghPut({token,repo,folder});closeGh();
   first?exportCsv():toast('GitHub settings saved.');
 };
